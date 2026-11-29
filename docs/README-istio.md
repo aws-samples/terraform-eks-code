@@ -86,7 +86,7 @@ The `istio` stage deploys Istio service mesh to the EKS cluster along with the B
 
 **Configuration**:
 - **Chart**: `base`
-- **Version**: 1.24.3
+- **Version**: 1.30.8
 - **Namespace**: `istio-system`
 - **Repository**: https://istio-release.storage.googleapis.com/charts
 
@@ -101,7 +101,7 @@ The `istio` stage deploys Istio service mesh to the EKS cluster along with the B
 
 **Configuration**:
 - **Chart**: `istiod`
-- **Version**: 1.24.3
+- **Version**: 1.30.8
 - **Namespace**: `istio-system`
 - **Access Logs**: Enabled (`/dev/stdout`)
 
@@ -122,7 +122,7 @@ The `istio` stage deploys Istio service mesh to the EKS cluster along with the B
 
 **Configuration**:
 - **Chart**: `gateway`
-- **Version**: 1.24.3
+- **Version**: 1.30.8
 - **Namespace**: `istio-ingress`
 - **Service Type**: LoadBalancer (NLB)
 
@@ -135,7 +135,7 @@ The `istio` stage deploys Istio service mesh to the EKS cluster along with the B
 ```yaml
 service.beta.kubernetes.io/aws-load-balancer-type: external
 service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
-service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+service.beta.kubernetes.io/aws-load-balancer-scheme: internal  # VPC and peered IDE VPC only
 service.beta.kubernetes.io/aws-load-balancer-attributes: load_balancing.cross_zone.enabled=true
 ```
 
@@ -189,7 +189,7 @@ Product Page (Python)
 ```terraform
 locals {
   istio_chart_url     = "https://istio-release.storage.googleapis.com/charts"
-  istio_chart_version = "1.24.3"
+  istio_chart_version = "1.30.8"
 }
 ```
 
@@ -260,7 +260,7 @@ resource "kubernetes_namespace_v1" "istio_system" {
 **Namespace**:
 ```terraform
 resource "kubernetes_namespace_v1" "sample" {
-  depends_on = [null_resource.restart]
+  depends_on = [terraform_data.restart]
   metadata {
     labels = {
       "istio-injection" = "enabled"  # Automatic sidecar injection
@@ -294,25 +294,31 @@ All services are ClusterIP (internal only)
 5. `reviews-v2`: Reviews with black stars
 6. `reviews-v3`: Reviews with red stars
 
+**Resources**: each deployment sets CPU/memory requests and a memory limit (no CPU limit).
+
+**Ingress routing**: `bookinfo.tf` also creates the `bookinfo-gateway` Gateway and `bookinfo` VirtualService (`kubectl_manifest`), so `http://<gateway-nlb>/productpage` works from inside the VPC / IDE instance.
+
 **Container Images**:
-- `docker.io/istio/examples-bookinfo-details-v1:1.20.2`
-- `docker.io/istio/examples-bookinfo-productpage-v1:1.20.2`
-- `docker.io/istio/examples-bookinfo-ratings-v1:1.20.2`
-- `docker.io/istio/examples-bookinfo-reviews-v1:1.20.2`
-- `docker.io/istio/examples-bookinfo-reviews-v2:1.20.2`
-- `docker.io/istio/examples-bookinfo-reviews-v3:1.20.2`
+- `docker.io/istio/examples-bookinfo-details-v1:1.20.3`
+- `docker.io/istio/examples-bookinfo-productpage-v1:1.20.3`
+- `docker.io/istio/examples-bookinfo-ratings-v1:1.20.3`
+- `docker.io/istio/examples-bookinfo-reviews-v1:1.20.3`
+- `docker.io/istio/examples-bookinfo-reviews-v2:1.20.3`
+- `docker.io/istio/examples-bookinfo-reviews-v3:1.20.3`
 
 ---
 
 ### Synchronization
 
-#### null_resource.tf
+#### null_resource.tf (terraform_data)
 **Purpose**: Restarts ingress gateway after installation
 
 ```terraform
-resource "null_resource" "restart" {
-  triggers = {
-    always_run = timestamp()
+resource "terraform_data" "restart" {
+  # Re-runs only when the Istio version or cluster changes
+  triggers_replace = {
+    istio_version = local.istio_chart_version
+    cluster       = nonsensitive(data.aws_ssm_parameter.cluster-name.value)
   }
   depends_on = [module.eks_blueprints_addons.helm_release]
   provisioner "local-exec" {
@@ -338,7 +344,7 @@ resource "null_resource" "restart" {
 **Purpose**: Alternative CLI-based installation
 
 **Actions**:
-1. Downloads Istio 1.24.3
+1. Downloads Istio 1.30.8
 2. Creates `sample` namespace
 3. Enables Istio injection
 4. Deploys Bookinfo application
@@ -542,6 +548,50 @@ echo "http://$GATEWAY_URL/productpage"
 
 # Or use curl
 curl http://$GATEWAY_URL/productpage
+```
+
+---
+
+## Optional Add-ons
+
+`istio/auto-mode/` holds Kiali and Loki manifests adapted for EKS Auto Mode. Terraform does not apply them; apply them by hand after the `istio` stage if you want them.
+
+| File | Source | Local changes |
+|---|---|---|
+| `kiali.yaml` | Istio 1.30.8 `samples/addons/kiali.yaml` (kiali-server 2.26.0, `quay.io/kiali/kiali:v2.26`) | `view_only_mode: true`; Service `type: LoadBalancer` with an **internal** Auto Mode NLB |
+| `loki.yaml` | Istio 1.30.8 `samples/addons/loki.yaml` (loki 6.53.0, `grafana/loki:3.6.5`) | `storageClassName: auto-ebs-sc` on the StatefulSet volume, plus the `auto-ebs-sc` EBS CSI StorageClass that Auto Mode needs |
+
+```bash
+kubectl apply -f istio/auto-mode/kiali.yaml
+kubectl apply -f istio/auto-mode/loki.yaml
+kubectl rollout status deployment/kiali -n istio-system
+kubectl rollout status statefulset/loki -n istio-system
+```
+
+**Kiali** reads Istio metrics from the Prometheus at `http://prometheus.istio-system:9090`. That Prometheus is installed separately, by `istio/cli-install-istio.sh` (`kubectl apply -f samples/addons` from the Istio download); without it the Kiali graph is empty.
+
+To open Kiali:
+
+```bash
+# Internal NLB - from the IDE instance, or through it with SSM (see .vscode/connecting.md)
+kubectl get svc -n istio-system kiali -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'
+# open http://<hostname>:20001/kiali
+
+# Or from anywhere with cluster access
+kubectl port-forward -n istio-system svc/kiali 20001:20001
+# open http://localhost:20001/kiali
+```
+
+Kiali uses `auth: strategy: anonymous`, so anyone who can reach port 20001 gets in; `view_only_mode: true` stops them changing mesh configuration from the UI. Keep the NLB internal.
+
+**Loki** stores logs on a 10Gi gp3 EBS volume (single replica, `auth_enabled: false`). It only receives logs if something ships them to it (for example Grafana Alloy); the CloudWatch Observability add-on sends container logs to CloudWatch, not Loki.
+
+**Removing them**: `kubectl delete -f istio/auto-mode/kiali.yaml` is safe. Do **not** run `kubectl delete -f istio/auto-mode/loki.yaml` while the `nodepool` stage is deployed: the file includes `auto-ebs-sc`, which is also the cluster's default StorageClass managed by `nodepool/storageclass.tf`. Delete Loki's objects by name instead:
+
+```bash
+kubectl delete statefulset,service,configmap,serviceaccount -n istio-system -l app.kubernetes.io/name=loki
+kubectl delete clusterrole,clusterrolebinding -l app.kubernetes.io/name=loki
+kubectl delete pvc -n istio-system -l app.kubernetes.io/name=loki   # deletes the log data
 ```
 
 ---
@@ -794,7 +844,7 @@ spec:
 ## Summary
 
 The istio stage deploys a complete service mesh solution with:
-- **Istio 1.24.3**: Latest stable version
+- **Istio 1.30.8**: Newest release with published Helm charts (1.31.x/1.32.0 charts were not published at the time of the upgrade)
 - **Control Plane (Istiod)**: Service discovery, traffic management, security
 - **Ingress Gateway**: External traffic entry point with NLB
 - **Bookinfo Application**: Sample microservices app demonstrating Istio features

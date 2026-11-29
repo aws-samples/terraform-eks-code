@@ -1,6 +1,6 @@
 # kubernetes_stateful_set_v1.sampleapp__catalog-mysql:
 resource "kubernetes_stateful_set_v1" "sampleapp__catalog-mysql" {
-  depends_on=[kubernetes_secret_v1.sampleapp__catalog-db]
+  depends_on = [kubernetes_secret_v1.sampleapp__catalog-db]
   metadata {
     annotations   = {}
     generate_name = null
@@ -69,7 +69,7 @@ resource "kubernetes_stateful_set_v1" "sampleapp__catalog-mysql" {
         container {
           args                       = []
           command                    = []
-          image                      = "public.ecr.aws/docker/library/mysql:8.0"
+          image                      = "public.ecr.aws/docker/library/mysql:8.4.13"
           image_pull_policy          = "IfNotPresent"
           name                       = "mysql"
           stdin                      = false
@@ -120,8 +120,14 @@ resource "kubernetes_stateful_set_v1" "sampleapp__catalog-mysql" {
           }
 
           resources {
-            limits   = {}
-            requests = {}
+            # Requests sized from observed usage; memory limit only (no CPU limit, avoids throttling)
+            limits = {
+              "memory" = "1Gi"
+            }
+            requests = {
+              "cpu"    = "100m"
+              "memory" = "512Mi"
+            }
           }
 
           volume_mount {
@@ -143,5 +149,19 @@ resource "kubernetes_stateful_set_v1" "sampleapp__catalog-mysql" {
         }
       }
     }
+  }
+  # The CloudWatch Observability add-on (Application Signals) adds these pod-template
+  # annotations to every workload; ignore them so Terraform doesn't strip them on each apply
+  lifecycle {
+    ignore_changes = [
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-java"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-nodejs"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-python"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-dotnet"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-java"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-nodejs"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-python"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-dotnet"],
+    ]
   }
 }

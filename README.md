@@ -10,11 +10,11 @@ This repository contains a complete, production-ready Amazon EKS infrastructure 
 
 A complete EKS environment with:
 
-- **EKS Cluster** (Kubernetes 1.33) with Auto Mode and private API endpoint
+- **EKS Cluster** (Kubernetes 1.36) with Auto Mode and private API endpoint
 - **Network Infrastructure** - VPC with dual CIDR blocks, 3 AZs, VPC endpoints
 - **Node Provisioning** - Karpenter for automatic, cost-optimized scaling
-- **Observability Stack** - Amazon Managed Prometheus, Grafana, ADOT, dashboards
-- **Service Mesh** - Istio 1.24.3 with traffic management and mTLS
+- **Observability Stack** - Amazon Managed Prometheus, Grafana, OpenTelemetry Collector, X-Ray, dashboards
+- **Service Mesh** - Istio 1.30.8 with traffic management and mTLS
 - **Sample Applications** - E-commerce microservices and Bookinfo demos
 - **Security** - IRSA, KMS encryption, private endpoints, security best practices
 
@@ -30,7 +30,7 @@ A complete EKS environment with:
 
 - Terraform v1.12.0+
 - AWS CLI v2.x
-- kubectl v1.33+
+- kubectl v1.36+
 - jq
 - AWS credentials configured
 
@@ -46,7 +46,7 @@ aws configure
 
 # Deploy all stages (automated)
 cd .aws-staff
-./build-all.sh
+./build-all.sh                 # all stages (or e.g. ./build-all.sh net cluster)
 ```
 
 ### Access Applications
@@ -72,9 +72,9 @@ The infrastructure is deployed in 9 modular stages:
 2. **net** (~5 min) - VPC, subnets, VPC endpoints, peering
 3. **cluster** (~15 min) - EKS cluster with Auto Mode and IRSA
 4. **nodepool** (~2 min) - Karpenter node provisioning configuration
-5. **addons** (~5 min) - External DNS, External Secrets, metrics
+5. **addons** (~5 min) - External DNS, CloudWatch Observability, Metrics Server
 6. **sampleapp** (~3 min) - E-commerce microservices application
-7. **observ** (~10 min) - Prometheus, Grafana, ADOT, dashboards
+7. **observ** (~10 min) - Prometheus, Grafana, OpenTelemetry Collector, dashboards
 8. **istio** (~5 min) - Service mesh with Bookinfo sample
 
 Each stage builds upon the previous, with configuration shared via SSM Parameter Store.
@@ -143,7 +143,7 @@ Each document includes architecture diagrams, configuration details, testing pro
 - **Connectivity**: VPC peering for VSCode/Cloud9 access
 
 ### EKS Configuration
-- **Version**: Kubernetes 1.33
+- **Version**: Kubernetes 1.36
 - **Compute**: Auto Mode (AWS-managed nodes)
 - **API Endpoint**: Private only
 - **Authentication**: API_AND_CONFIG_MAP mode
@@ -164,7 +164,7 @@ Each document includes architecture diagrams, configuration details, testing pro
 ```bash
 # Automated cleanup (destroys all stages in reverse order)
 cd .aws-staff
-./destroy-everything.sh
+./destroy-everything.sh        # asks for confirmation; --yes to skip the prompt
 
 # Or manual stage-by-stage
 cd istio && terraform destroy -auto-approve

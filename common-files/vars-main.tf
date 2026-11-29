@@ -26,17 +26,5 @@ variable "cluster-name" {
 # Kubernetes version for EKS cluster
 variable "eks_version" {
   type    = string
-  default = "1.34"
+  default = "1.36"
 }
-
-# Unused variable - kept for compatibility
-# TODO: Remove if not needed
-variable "no-output" {
-  description = "The name of the EKS Cluster"
-  type        = string
-  default     = "secret"
-  sensitive   = true
-}
-
-
-

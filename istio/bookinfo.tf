@@ -4,17 +4,17 @@
 
 resource "kubernetes_namespace_v1" "sample" {
   # Wait for ingress gateway restart to complete
-  depends_on = [null_resource.restart]
-  
+  depends_on = [terraform_data.restart]
+
   metadata {
     annotations = {}
-    
+
     # Enable automatic Envoy sidecar injection
     # All pods in this namespace will get an Istio proxy sidecar
     labels = {
       "istio-injection" = "enabled"
     }
-    
+
     name = "sample"
   }
 
@@ -322,7 +322,7 @@ resource "kubernetes_deployment_v1" "sample__details-v1" {
         container {
           args                       = []
           command                    = []
-          image                      = "docker.io/istio/examples-bookinfo-details-v1:1.20.2"
+          image                      = "docker.io/istio/examples-bookinfo-details-v1:1.20.3"
           image_pull_policy          = "IfNotPresent"
           name                       = "details"
           stdin                      = false
@@ -337,8 +337,14 @@ resource "kubernetes_deployment_v1" "sample__details-v1" {
           }
 
           resources {
-            limits   = {}
-            requests = {}
+            # Requests sized from observed usage; memory limit only (no CPU limit, avoids throttling)
+            limits = {
+              "memory" = "128Mi"
+            }
+            requests = {
+              "cpu"    = "50m"
+              "memory" = "64Mi"
+            }
           }
         }
       }
@@ -346,6 +352,20 @@ resource "kubernetes_deployment_v1" "sample__details-v1" {
   }
 
   timeouts {}
+  # The CloudWatch Observability add-on (Application Signals) adds these pod-template
+  # annotations to every workload; ignore them so Terraform doesn't strip them on each apply
+  lifecycle {
+    ignore_changes = [
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-java"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-nodejs"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-python"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-dotnet"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-java"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-nodejs"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-python"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-dotnet"],
+    ]
+  }
 }
 
 # kubernetes_deployment_v1.sample__productpage-v1:
@@ -409,7 +429,7 @@ resource "kubernetes_deployment_v1" "sample__productpage-v1" {
         container {
           args                       = []
           command                    = []
-          image                      = "docker.io/istio/examples-bookinfo-productpage-v1:1.20.2"
+          image                      = "docker.io/istio/examples-bookinfo-productpage-v1:1.20.3"
           image_pull_policy          = "IfNotPresent"
           name                       = "productpage"
           stdin                      = false
@@ -424,8 +444,14 @@ resource "kubernetes_deployment_v1" "sample__productpage-v1" {
           }
 
           resources {
-            limits   = {}
-            requests = {}
+            # Requests sized from observed usage; memory limit only (no CPU limit, avoids throttling)
+            limits = {
+              "memory" = "512Mi"
+            }
+            requests = {
+              "cpu"    = "100m"
+              "memory" = "256Mi"
+            }
           }
 
           volume_mount {
@@ -446,6 +472,20 @@ resource "kubernetes_deployment_v1" "sample__productpage-v1" {
   }
 
   timeouts {}
+  # The CloudWatch Observability add-on (Application Signals) adds these pod-template
+  # annotations to every workload; ignore them so Terraform doesn't strip them on each apply
+  lifecycle {
+    ignore_changes = [
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-java"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-nodejs"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-python"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-dotnet"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-java"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-nodejs"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-python"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-dotnet"],
+    ]
+  }
 }
 
 # kubernetes_deployment_v1.sample__ratings-v1:
@@ -509,7 +549,7 @@ resource "kubernetes_deployment_v1" "sample__ratings-v1" {
         container {
           args                       = []
           command                    = []
-          image                      = "docker.io/istio/examples-bookinfo-ratings-v1:1.20.2"
+          image                      = "docker.io/istio/examples-bookinfo-ratings-v1:1.20.3"
           image_pull_policy          = "IfNotPresent"
           name                       = "ratings"
           stdin                      = false
@@ -524,8 +564,14 @@ resource "kubernetes_deployment_v1" "sample__ratings-v1" {
           }
 
           resources {
-            limits   = {}
-            requests = {}
+            # Requests sized from observed usage; memory limit only (no CPU limit, avoids throttling)
+            limits = {
+              "memory" = "256Mi"
+            }
+            requests = {
+              "cpu"    = "50m"
+              "memory" = "128Mi"
+            }
           }
         }
       }
@@ -533,6 +579,20 @@ resource "kubernetes_deployment_v1" "sample__ratings-v1" {
   }
 
   timeouts {}
+  # The CloudWatch Observability add-on (Application Signals) adds these pod-template
+  # annotations to every workload; ignore them so Terraform doesn't strip them on each apply
+  lifecycle {
+    ignore_changes = [
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-java"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-nodejs"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-python"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-dotnet"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-java"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-nodejs"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-python"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-dotnet"],
+    ]
+  }
 }
 
 # kubernetes_deployment_v1.sample__reviews-v1:
@@ -596,7 +656,7 @@ resource "kubernetes_deployment_v1" "sample__reviews-v1" {
         container {
           args                       = []
           command                    = []
-          image                      = "docker.io/istio/examples-bookinfo-reviews-v1:1.20.2"
+          image                      = "docker.io/istio/examples-bookinfo-reviews-v1:1.20.3"
           image_pull_policy          = "IfNotPresent"
           name                       = "reviews"
           stdin                      = false
@@ -616,8 +676,14 @@ resource "kubernetes_deployment_v1" "sample__reviews-v1" {
           }
 
           resources {
-            limits   = {}
-            requests = {}
+            # Requests sized from observed usage; memory limit only (no CPU limit, avoids throttling)
+            limits = {
+              "memory" = "512Mi"
+            }
+            requests = {
+              "cpu"    = "100m"
+              "memory" = "256Mi"
+            }
           }
 
           volume_mount {
@@ -649,6 +715,20 @@ resource "kubernetes_deployment_v1" "sample__reviews-v1" {
   }
 
   timeouts {}
+  # The CloudWatch Observability add-on (Application Signals) adds these pod-template
+  # annotations to every workload; ignore them so Terraform doesn't strip them on each apply
+  lifecycle {
+    ignore_changes = [
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-java"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-nodejs"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-python"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-dotnet"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-java"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-nodejs"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-python"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-dotnet"],
+    ]
+  }
 }
 
 # kubernetes_deployment_v1.sample__reviews-v2:
@@ -712,7 +792,7 @@ resource "kubernetes_deployment_v1" "sample__reviews-v2" {
         container {
           args                       = []
           command                    = []
-          image                      = "docker.io/istio/examples-bookinfo-reviews-v2:1.20.2"
+          image                      = "docker.io/istio/examples-bookinfo-reviews-v2:1.20.3"
           image_pull_policy          = "IfNotPresent"
           name                       = "reviews"
           stdin                      = false
@@ -732,8 +812,14 @@ resource "kubernetes_deployment_v1" "sample__reviews-v2" {
           }
 
           resources {
-            limits   = {}
-            requests = {}
+            # Requests sized from observed usage; memory limit only (no CPU limit, avoids throttling)
+            limits = {
+              "memory" = "512Mi"
+            }
+            requests = {
+              "cpu"    = "100m"
+              "memory" = "256Mi"
+            }
           }
 
           volume_mount {
@@ -765,6 +851,20 @@ resource "kubernetes_deployment_v1" "sample__reviews-v2" {
   }
 
   timeouts {}
+  # The CloudWatch Observability add-on (Application Signals) adds these pod-template
+  # annotations to every workload; ignore them so Terraform doesn't strip them on each apply
+  lifecycle {
+    ignore_changes = [
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-java"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-nodejs"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-python"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-dotnet"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-java"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-nodejs"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-python"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-dotnet"],
+    ]
+  }
 }
 
 # kubernetes_deployment_v1.sample__reviews-v3:
@@ -828,7 +928,7 @@ resource "kubernetes_deployment_v1" "sample__reviews-v3" {
         container {
           args                       = []
           command                    = []
-          image                      = "docker.io/istio/examples-bookinfo-reviews-v3:1.20.2"
+          image                      = "docker.io/istio/examples-bookinfo-reviews-v3:1.20.3"
           image_pull_policy          = "IfNotPresent"
           name                       = "reviews"
           stdin                      = false
@@ -848,8 +948,14 @@ resource "kubernetes_deployment_v1" "sample__reviews-v3" {
           }
 
           resources {
-            limits   = {}
-            requests = {}
+            # Requests sized from observed usage; memory limit only (no CPU limit, avoids throttling)
+            limits = {
+              "memory" = "512Mi"
+            }
+            requests = {
+              "cpu"    = "100m"
+              "memory" = "256Mi"
+            }
           }
 
           volume_mount {
@@ -881,6 +987,77 @@ resource "kubernetes_deployment_v1" "sample__reviews-v3" {
   }
 
   timeouts {}
+  # The CloudWatch Observability add-on (Application Signals) adds these pod-template
+  # annotations to every workload; ignore them so Terraform doesn't strip them on each apply
+  lifecycle {
+    ignore_changes = [
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-java"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-nodejs"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-python"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-dotnet"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-java"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-nodejs"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-python"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-dotnet"],
+    ]
+  }
 }
 
 
+
+# Bookinfo ingress routing (from istio 1.30.8 samples/bookinfo/networking/bookinfo-gateway.yaml)
+# Without a Gateway, the ingress gateway has no listener on 8080 (the NLB's port 80 target)
+resource "kubectl_manifest" "bookinfo_gateway" {
+  depends_on = [module.eks_blueprints_addons]
+  yaml_body  = <<-YAML
+    apiVersion: networking.istio.io/v1
+    kind: Gateway
+    metadata:
+      name: bookinfo-gateway
+      namespace: ${kubernetes_namespace_v1.sample.metadata[0].name}
+    spec:
+      # Matches the istio=ingressgateway label set on the istio-ingress gateway in main.tf
+      selector:
+        istio: ingressgateway
+      servers:
+        - port:
+            number: 8080
+            name: http
+            protocol: HTTP
+          hosts:
+            - "*"
+  YAML
+}
+
+resource "kubectl_manifest" "bookinfo_virtualservice" {
+  depends_on = [kubectl_manifest.bookinfo_gateway]
+  yaml_body  = <<-YAML
+    apiVersion: networking.istio.io/v1
+    kind: VirtualService
+    metadata:
+      name: bookinfo
+      namespace: ${kubernetes_namespace_v1.sample.metadata[0].name}
+    spec:
+      hosts:
+        - "*"
+      gateways:
+        - bookinfo-gateway
+      http:
+        - match:
+            - uri:
+                exact: /productpage
+            - uri:
+                prefix: /static
+            - uri:
+                exact: /login
+            - uri:
+                exact: /logout
+            - uri:
+                prefix: /api/v1/products
+          route:
+            - destination:
+                host: productpage
+                port:
+                  number: 9080
+  YAML
+}

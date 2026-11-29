@@ -1,6 +1,6 @@
 # kubernetes_stateful_set_v1.sampleapp__orders-rabbitmq:
 resource "kubernetes_stateful_set_v1" "sampleapp__orders-rabbitmq" {
-  depends_on=[kubernetes_secret_v1.sampleapp__orders-rabbitmq]
+  depends_on = [kubernetes_secret_v1.sampleapp__orders-rabbitmq]
   metadata {
     annotations   = {}
     generate_name = null
@@ -69,7 +69,7 @@ resource "kubernetes_stateful_set_v1" "sampleapp__orders-rabbitmq" {
         container {
           args                       = []
           command                    = []
-          image                      = "public.ecr.aws/docker/library/rabbitmq:3-management"
+          image                      = "public.ecr.aws/docker/library/rabbitmq:3.13.7-management"
           image_pull_policy          = "IfNotPresent"
           name                       = "rabbitmq"
           stdin                      = false
@@ -93,8 +93,14 @@ resource "kubernetes_stateful_set_v1" "sampleapp__orders-rabbitmq" {
           }
 
           resources {
-            limits   = {}
-            requests = {}
+            # Requests sized from observed usage; memory limit only (no CPU limit, avoids throttling)
+            limits = {
+              "memory" = "512Mi"
+            }
+            requests = {
+              "cpu"    = "100m"
+              "memory" = "256Mi"
+            }
           }
 
           volume_mount {
@@ -116,5 +122,19 @@ resource "kubernetes_stateful_set_v1" "sampleapp__orders-rabbitmq" {
         }
       }
     }
+  }
+  # The CloudWatch Observability add-on (Application Signals) adds these pod-template
+  # annotations to every workload; ignore them so Terraform doesn't strip them on each apply
+  lifecycle {
+    ignore_changes = [
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-java"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-nodejs"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-python"],
+      spec[0].template[0].metadata[0].annotations["instrumentation.opentelemetry.io/inject-dotnet"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-java"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-nodejs"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-python"],
+      spec[0].template[0].metadata[0].annotations["cloudwatch.aws.amazon.com/auto-annotate-dotnet"],
+    ]
   }
 }
