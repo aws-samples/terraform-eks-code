@@ -1,6 +1,7 @@
 # Local .terraform directories
 **/.terraform/*
 **/bin/*
+idp/private/*
 # .tfstate files
 *.tfstate
 *.tfstate.*
@@ -38,6 +39,7 @@ jq
 **/*.old
 **/net-v2/*
 **/notused/*
+**/.vscode/*
 
 **/.terraform.lock.hcl
 extra/.observability/priv-vars.tf
@@ -45,4 +47,12 @@ extra/.observability/priv-vars.tf
 docker-extract.sh
 .DS_Store
 Private.md
+.DS_Store
+.aws-staff/NOTES.md
+.notused/idp/private/github-token
+.notused/idp/private/github-integration.yaml
+.aws-staff/saml.sh
+.vscode/notes.md
+.DS_Store
+.vscode/vscode-isengard.yaml
 .DS_Store
